@@ -1,0 +1,129 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { Exercise, LiftEntry, Meta, Session } from './types';
+import { seedExercises } from './seed';
+
+// Local-first: everything the record contains lives here in IndexedDB. No login,
+// no account, no backend calls for core data. The record survives reloads and is
+// genuinely the user's own.
+
+interface SettDB extends DBSchema {
+  exercises: {
+    key: string;
+    value: Exercise;
+  };
+  sessions: {
+    key: string;
+    value: Session;
+    indexes: { 'by-date': string };
+  };
+  meta: {
+    key: string;
+    value: Meta;
+  };
+}
+
+const DB_NAME = 'sett';
+const DB_VERSION = 1;
+
+let dbPromise: Promise<IDBPDatabase<SettDB>> | null = null;
+
+function getDB(): Promise<IDBPDatabase<SettDB>> {
+  if (!dbPromise) {
+    dbPromise = openDB<SettDB>(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        db.createObjectStore('exercises', { keyPath: 'id' });
+        const sessions = db.createObjectStore('sessions', { keyPath: 'id' });
+        sessions.createIndex('by-date', 'date');
+        db.createObjectStore('meta', { keyPath: 'key' });
+      },
+    });
+  }
+  return dbPromise;
+}
+
+// ---- meta ------------------------------------------------------------------
+
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  const db = await getDB();
+  const row = await db.get('meta', key);
+  return row?.value as T | undefined;
+}
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  const db = await getDB();
+  await db.put('meta', { key, value });
+}
+
+// ---- one-time seeding ------------------------------------------------------
+
+/** Seed the curated exercise list once, on first ever run. */
+export async function ensureSeeded(): Promise<void> {
+  const seeded = await getMeta<boolean>('seeded');
+  if (seeded) return;
+  const db = await getDB();
+  const tx = db.transaction('exercises', 'readwrite');
+  for (const ex of seedExercises()) {
+    await tx.store.put(ex);
+  }
+  await tx.done;
+  await setMeta('seeded', true);
+}
+
+// ---- exercises -------------------------------------------------------------
+
+export async function allExercises(): Promise<Exercise[]> {
+  const db = await getDB();
+  const list = await db.getAll('exercises');
+  return list
+    .filter((e) => !e.archived)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function putExercise(ex: Exercise): Promise<void> {
+  const db = await getDB();
+  await db.put('exercises', ex);
+}
+
+// ---- sessions --------------------------------------------------------------
+
+export async function allSessions(): Promise<Session[]> {
+  const db = await getDB();
+  const list = await db.getAll('sessions');
+  // Newest first — the archive reads from now, backwards.
+  return list.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function sealedSessions(): Promise<Session[]> {
+  return (await allSessions()).filter((s) => s.sealed);
+}
+
+export async function putSession(s: Session): Promise<void> {
+  const db = await getDB();
+  await db.put('sessions', s);
+}
+
+export async function deleteSession(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('sessions', id);
+}
+
+/**
+ * The most recent sealed set of a given exercise — "last time." Drives both the
+ * ghosted previous value and the progression nudge.
+ */
+export async function lastEntryFor(exerciseId: string): Promise<LiftEntry | null> {
+  const sessions = await sealedSessions(); // newest first
+  for (const s of sessions) {
+    // A session's lifts are in the order performed; take the last matching entry.
+    const match = [...s.lifts].reverse().find((l) => l.exerciseId === exerciseId);
+    if (match && match.sets.some((set) => set.reps > 0)) return match;
+  }
+  return null;
+}
+
+// ---- wipe (settings / testing) --------------------------------------------
+
+export async function clearRecord(): Promise<void> {
+  const db = await getDB();
+  await db.clear('sessions');
+}

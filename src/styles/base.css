@@ -1,0 +1,131 @@
+/* ============================================================================
+   SETT — design tokens
+   Two grounds: paper (the archive) and instrument (the live set).
+   Tokens are taken verbatim from the locked design. Do not substitute.
+   ========================================================================= */
+
+:root {
+  /* type */
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', 'Menlo', monospace;
+
+  /* paper ground — the Library */
+  --paper: #e9ecec;
+  --paper-warm: #edf4f3;
+  --paper-cool: #e6edef;
+  --ink: #191c1f;
+  --ink-soft: #3a444a;
+  --label: #5c6670;
+  --label-mute: #79858d;
+  --label-faint: #8a939a;
+  --hair-faint: #b9c2c0;
+  --hair-fainter: #c3c9c9;
+  --hair-line: #d7dedc;
+  --paper-rule: rgba(25, 28, 31, 0.1);
+  --paper-rule-strong: rgba(25, 28, 31, 0.16);
+  --paper-fill: rgba(25, 28, 31, 0.05);
+
+  /* instrument ground — the Now */
+  --ground: radial-gradient(150% 100% at 50% -10%, #17222a, #0d1214 62%);
+  --ground-sealed: radial-gradient(120% 70% at 50% 30%, #17232a, #0f161a 62%);
+  --dark-surface: #17232a;
+  --dark-surface-2: #191c1f;
+  --dark-line: #1e282e;
+  --dark-border: #2a363c;
+  --on-dark: #eef2f1;
+  --on-dark-2: #e6edef;
+  --on-dark-mute: #9aa6ac;
+  --on-dark-faint: #7c8790;
+  --on-dark-fainter: #5c6670;
+
+  /* accent — earned, never decorative */
+  --signal: #1f6b74;
+  --signal-mid: #3fb0ba;
+  --signal-bright: #57c4ce;
+  --signal-deep: #2e9aa3;
+
+  /* brass — real weight moved */
+  --brass: #7a5c2e;
+  --brass-mid: #a8843f;
+
+  --divider: rgba(154, 166, 172, 0.18);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: #0d1214;
+  color: var(--ink);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+}
+
+input {
+  font-family: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  outline: none;
+}
+
+/* Visible, consistent keyboard focus everywhere. Pointer users don't see it. */
+:focus-visible {
+  outline: 2px solid var(--signal-mid);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Hide scrollbars on the paper ledger — it should read like a page, not a pane. */
+.no-scrollbar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::selection {
+  background: rgba(63, 176, 186, 0.28);
+}

@@ -1,0 +1,482 @@
+/* ============================================================================
+   SETT — app layout, surfaces, and the one orchestrated transition.
+   ========================================================================= */
+
+.app-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(150% 100% at 50% -10%, #17222a, #0d1214 62%);
+  padding: 0;
+}
+
+/* On a roomy screen the app reads as a framed object — a ledger or an
+   instrument on a bench. On a phone it goes full-bleed. */
+.frame {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 540px) {
+  .app-root {
+    padding: 28px;
+  }
+  .frame {
+    height: min(920px, calc(100vh - 56px));
+    border-radius: 34px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(15, 22, 26, 0.12);
+  }
+}
+
+/* ---- surfaces ---------------------------------------------------------- */
+
+.surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* A surface that covers the whole frame — session detail, the paper picker,
+   the sealed close. Sits above the active view and its tabbar. */
+.surface--overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+}
+
+.surface--paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.surface--instrument {
+  background: var(--ground);
+  color: var(--on-dark-2);
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pad {
+  padding: 0 24px;
+}
+
+/* ---- typography helpers ------------------------------------------------ */
+
+.mono {
+  font-family: var(--mono);
+}
+.serif {
+  font-family: var(--serif);
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.24em;
+  color: var(--label);
+  text-transform: uppercase;
+}
+.tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--label-mute);
+}
+
+/* Hero numerals — the emotional content of a lifting record. */
+.numeral {
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.86;
+}
+
+/* ---- brand header ------------------------------------------------------ */
+
+.brand {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.brand__mark {
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.34em;
+  color: var(--label);
+}
+.brand__meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--label-faint);
+}
+
+/* ---- paper: ledger entry ---------------------------------------------- */
+
+.ledger-entry {
+  padding: 24px 0 22px;
+  border-bottom: 1px solid var(--paper-rule);
+  width: 100%;
+  text-align: left;
+  display: block;
+  transition: background 0.18s ease;
+}
+.ledger-entry:hover {
+  background: rgba(25, 28, 31, 0.02);
+}
+.ledger-entry:active {
+  background: rgba(25, 28, 31, 0.04);
+}
+
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.entry-date {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--label);
+  white-space: nowrap;
+}
+.entry-focus {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink);
+}
+.entry-meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--label-faint);
+  white-space: nowrap;
+}
+
+.entry-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 14px 0 3px;
+}
+.entry-hero .numeral {
+  font-size: 60px;
+  color: var(--ink);
+}
+.entry-hero__unit {
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--label);
+}
+.entry-caption {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14.5px;
+  color: var(--label);
+}
+
+.pr-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--brass-mid);
+  border: 1px solid rgba(168, 132, 63, 0.5);
+  border-radius: 3px;
+  padding: 2px 5px;
+  align-self: center;
+}
+
+.lift-rows {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.lift-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.lift-row__name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--serif);
+  font-size: 15.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lift-row__scheme {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--label-faint);
+  white-space: nowrap;
+}
+.lift-row__load {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.entry-note {
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--signal);
+}
+
+/* ---- search bar -------------------------------------------------------- */
+
+.searchbar {
+  margin-top: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--paper-rule-strong);
+  padding-bottom: 9px;
+}
+.searchbar--active {
+  border-bottom: 1.5px solid var(--ink);
+}
+.searchbar__icon {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--label-faint);
+}
+.searchbar input {
+  flex: 1;
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink);
+}
+.searchbar input::placeholder {
+  color: var(--label-faint);
+}
+.searchbar__action {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--signal);
+  white-space: nowrap;
+}
+
+/* ---- bottom nav -------------------------------------------------------- */
+
+.tabbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 14px 30px calc(14px + var(--safe-bottom));
+  border-top: 1px solid rgba(25, 28, 31, 0.08);
+  background: linear-gradient(rgba(233, 236, 236, 0), var(--paper) 45%);
+}
+.tabbar--dark {
+  border-top: 1px solid var(--dark-line);
+  background: transparent;
+}
+.tab {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #9aa1a6;
+  padding: 4px 6px;
+}
+.tab--active {
+  color: var(--ink);
+}
+.tabbar--dark .tab {
+  color: var(--on-dark-fainter);
+}
+.tabbar--dark .tab--active {
+  color: var(--on-dark);
+}
+
+/* ---- buttons ----------------------------------------------------------- */
+
+.btn-primary {
+  padding: 15px 28px;
+  border-radius: 14px;
+  background: var(--signal);
+  color: var(--paper-warm);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  transition: background 0.16s ease, transform 0.08s ease;
+}
+.btn-primary:hover {
+  background: var(--signal-bright);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-ghost {
+  padding: 14px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--paper-rule-strong);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  background: none;
+  transition: border-color 0.16s ease;
+}
+.btn-ghost:hover {
+  border-color: var(--ink);
+}
+
+.link-quiet {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--label-faint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+}
+.link-quiet:hover {
+  color: var(--label);
+}
+
+/* ---- the mode-shift transition ---------------------------------------- */
+/* Library → live set: the room dims and a single light comes up on the bar. */
+
+.transition {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--paper);
+  animation: room-dim 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.transition__bar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  height: 2px;
+  transform: translate(-50%, -50%) scaleX(0.2);
+  background: var(--signal-mid);
+  border-radius: 2px;
+  opacity: 0;
+  box-shadow: 0 0 0px rgba(63, 176, 186, 0);
+  animation: light-up 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes room-dim {
+  0% {
+    background: #e9ecec;
+  }
+  38% {
+    background: #cfd6d6;
+  }
+  62% {
+    background: #10171b;
+  }
+  100% {
+    background: #0d1214;
+    opacity: 0;
+  }
+}
+@keyframes light-up {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.1);
+    box-shadow: 0 0 0 rgba(63, 176, 186, 0);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1);
+    box-shadow: 0 0 44px 4px rgba(63, 176, 186, 0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1);
+    box-shadow: 0 0 22px 2px rgba(63, 176, 186, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transition {
+    animation: none;
+    opacity: 0;
+    display: none;
+  }
+}
+
+/* A soft settle for a value that lands (the nudge accepted, a set logged). */
+.settle {
+  animation: settle 0.32s ease;
+}
+@keyframes settle {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Sheets rising from the bottom. */
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(13, 18, 20, 0.44);
+  animation: fade-in 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sheet {
+  animation: rise 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 24px 24px 0 0;
+  max-height: 86%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@keyframes rise {
+  from {
+    transform: translateY(14px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
