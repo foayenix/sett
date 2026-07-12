@@ -176,3 +176,51 @@ export async function clearRecord(): Promise<void> {
   const db = await getDB();
   await db.clear('sessions');
 }
+
+// ---- export / import --------------------------------------------------------
+
+/** Everything the record contains, unfiltered — for the export file. */
+export async function exportRecord(): Promise<{
+  exercises: Exercise[];
+  sessions: Session[];
+  bodyweight: BodyweightEntry[];
+}> {
+  const db = await getDB();
+  const [exercises, sessions, bodyweight] = await Promise.all([
+    db.getAll('exercises'),
+    db.getAll('sessions'),
+    db.getAll('bodyweight'),
+  ]);
+  return {
+    exercises,
+    sessions: sessions.sort((a, b) => b.startedAt - a.startedAt),
+    bodyweight: bodyweight.sort((a, b) => b.date.localeCompare(a.date)),
+  };
+}
+
+/**
+ * Write a validated export back in. One transaction over all three stores:
+ * either the whole file lands, or none of it does.
+ * - replace: clears this device's record first and restores the file exactly.
+ * - merge: keeps what's here; file entries with the same id overwrite.
+ */
+export async function importRecord(
+  data: { exercises: Exercise[]; sessions: Session[]; bodyweight: BodyweightEntry[] },
+  mode: 'replace' | 'merge',
+): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(['exercises', 'sessions', 'bodyweight'], 'readwrite');
+  const exercises = tx.objectStore('exercises');
+  const sessions = tx.objectStore('sessions');
+  const bodyweight = tx.objectStore('bodyweight');
+  if (mode === 'replace') {
+    await Promise.all([exercises.clear(), sessions.clear(), bodyweight.clear()]);
+  }
+  for (const e of data.exercises) await exercises.put(e);
+  for (const s of data.sessions) await sessions.put(s);
+  for (const b of data.bodyweight) await bodyweight.put(b);
+  await tx.done;
+  // The imported file brings its own exercises — never re-seed over them.
+  await setMeta('seeded', true);
+  await setMeta('muscleTagged', true);
+}

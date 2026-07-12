@@ -14,6 +14,7 @@ import { computePRs, type PRInfo } from '../data/derive';
 import { deriveFocus, todayISO } from '../data/format';
 import { uid } from '../data/uid';
 import { buildSampleSessions } from '../data/sample';
+import { buildBackup, type BackupFile } from '../data/backup';
 
 interface StoreValue {
   ready: boolean;
@@ -52,6 +53,8 @@ interface StoreValue {
   // record management
   loadSample: () => Promise<void>;
   clearRecord: () => Promise<void>;
+  exportRecord: () => Promise<BackupFile>;
+  importRecord: (file: BackupFile, mode: 'replace' | 'merge') => Promise<void>;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -347,6 +350,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSessions(await db.sealedSessions());
   }, []);
 
+  const exportRecord = useCallback(async (): Promise<BackupFile> => {
+    const all = await db.exportRecord();
+    return buildBackup(all.exercises, all.sessions, all.bodyweight);
+  }, []);
+
+  const importRecord = useCallback(async (file: BackupFile, mode: 'replace' | 'merge') => {
+    await db.importRecord(file, mode);
+    setExercises(await db.allExercises());
+    setSessions(await db.sealedSessions());
+    setBodyweight(await db.allBodyweight());
+  }, []);
+
   const prs = useMemo(() => computePRs(sessions), [sessions]);
 
   const value: StoreValue = {
@@ -374,6 +389,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     lastEntryFor,
     loadSample,
     clearRecord,
+    exportRecord,
+    importRecord,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

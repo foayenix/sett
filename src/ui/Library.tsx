@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { BodyweightEntry, MuscleGroup, Session } from '../data/types';
 import { MUSCLE_GROUPS } from '../data/seed';
+import { ProtectRecord } from './ProtectRecord';
 import {
   loadLabel,
   num,
@@ -242,6 +243,7 @@ export function Library({ onOpenSession, onStartSet, onStamp }: Props) {
                 <BodyweightRow key={row.key} entry={row.entry} />
               ),
             )}
+        {!filtering && <ProtectRecord variant="footer" />}
       </div>
 
       {weighing && <BodyweightSheet onClose={() => setWeighing(false)} />}
@@ -494,6 +496,7 @@ function EmptyState({
         >
           or stamp a run, walk, or stretch.
         </button>
+        <ProtectRecord variant="empty" />
         <button
           className="mono"
           onClick={onSample}
