@@ -37,6 +37,9 @@ interface StoreValue {
   // exercises
   addExercise: (name: string, category: string, loadType: Exercise['loadType'], step: number) => Exercise;
   updateExercise: (id: string, patch: Partial<Exercise>) => void;
+  /** Remember a rest length for an exercise — not a user edit, so it never
+   *  flips the exercise to custom. */
+  setRestSeconds: (id: string, seconds: number) => void;
 
   // reads
   lastEntryFor: (exerciseId: string) => LiftEntry | null;
@@ -266,6 +269,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [exercises, refreshExercises],
   );
 
+  const setRestSeconds = useCallback(
+    (id: string, seconds: number) => {
+      const cur = exercises.find((e) => e.id === id);
+      if (!cur || cur.restSeconds === seconds) return;
+      const next = { ...cur, restSeconds: seconds };
+      (async () => {
+        await db.putExercise(next);
+        await refreshExercises();
+      })();
+    },
+    [exercises, refreshExercises],
+  );
+
   // ---- reads --------------------------------------------------------------
 
   const lastEntryFor = useCallback(
@@ -313,6 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     discardSession,
     addExercise,
     updateExercise,
+    setRestSeconds,
     lastEntryFor,
     loadSample,
     clearRecord,

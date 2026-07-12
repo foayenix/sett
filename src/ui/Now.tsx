@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import type { LiftEntry } from '../data/types';
 import { clock, num, stampDate, topSet } from '../data/format';
 import { suggestNext, type Suggestion } from '../data/progression';
+import { fireRestAlert, primeRestAlert } from './restAlert';
 import { Sealed } from './Sealed';
 
 interface Props {
@@ -16,7 +17,7 @@ const REST_SECONDS = 120;
 
 export function Now({ onExit, onAddExercise, onStamp, onDiscard }: Props) {
   const store = useStore();
-  const { active, exercises, lastEntryFor, logSet, sealSession } = store;
+  const { active, exercises, lastEntryFor, logSet, sealSession, setRestSeconds } = store;
 
   const [currentLiftId, setCurrentLiftId] = useState<string | null>(null);
   const [sealed, setSealedSession] = useState<ReturnType<typeof sealSession>>(null);
@@ -105,6 +106,8 @@ export function Now({ onExit, onAddExercise, onStamp, onDiscard }: Props) {
           lift={currentLift}
           last={lastEntryFor(currentLift.exerciseId)}
           step={exercises.find((e) => e.id === currentLift.exerciseId)?.step ?? 2.5}
+          restDefault={exercises.find((e) => e.id === currentLift.exerciseId)?.restSeconds ?? REST_SECONDS}
+          onRestDefault={(s) => setRestSeconds(currentLift.exerciseId, s)}
           onLog={(weight, reps) => logSet(currentLift.id, { weight, reps })}
         />
       ) : (
@@ -171,11 +174,15 @@ function SetEntry({
   lift,
   last,
   step,
+  restDefault,
+  onRestDefault,
   onLog,
 }: {
   lift: LiftEntry;
   last: LiftEntry | null;
   step: number;
+  restDefault: number;
+  onRestDefault: (seconds: number) => void;
   onLog: (weight: number, reps: number) => void;
 }) {
   const loggedSets = lift.sets.filter((s) => s.reps > 0);
@@ -306,7 +313,14 @@ function SetEntry({
         <Stepper label="REPS" value={String(reps)} onMinus={() => bumpReps(-1)} onPlus={() => bumpReps(1)} />
       </div>
 
-      <RestAndLog reps={reps} weight={weight} onLog={onLog} loggedCount={loggedCount} />
+      <RestAndLog
+        reps={reps}
+        weight={weight}
+        onLog={onLog}
+        loggedCount={loggedCount}
+        restDefault={restDefault}
+        onRestDefault={onRestDefault}
+      />
     </div>
   );
 }
@@ -356,50 +370,96 @@ function Stepper({
 }
 
 // The rest timer lives with the log button — present, quiet, glanceable.
+// It starts on its own the moment a set is logged, counts down from this
+// exercise's remembered rest length, and at zero vibrates and plays a quiet
+// tone alongside the visual "done" state.
 function RestAndLog({
   weight,
   reps,
   onLog,
   loggedCount,
+  restDefault,
+  onRestDefault,
 }: {
   weight: number;
   reps: number;
   onLog: (weight: number, reps: number) => void;
   loggedCount: number;
+  restDefault: number;
+  onRestDefault: (seconds: number) => void;
 }) {
   const [restLeft, setRestLeft] = useState<number | null>(null);
   const tick = useRef<number | null>(null);
+  // Wall-clock deadline, so the countdown stays honest even if the tab is
+  // throttled in the background mid-rest.
+  const endsAt = useRef(0);
+  const total = useRef(0);
 
-  useEffect(() => {
-    return () => {
-      if (tick.current) window.clearInterval(tick.current);
-    };
-  }, []);
+  const stopTick = () => {
+    if (tick.current) {
+      window.clearInterval(tick.current);
+      tick.current = null;
+    }
+  };
+
+  useEffect(() => stopTick, []);
+
+  const sync = () => {
+    const left = Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000));
+    setRestLeft(left);
+    if (left === 0) {
+      stopTick();
+      fireRestAlert();
+    }
+  };
 
   const startRest = () => {
-    if (tick.current) window.clearInterval(tick.current);
-    setRestLeft(REST_SECONDS);
-    tick.current = window.setInterval(() => {
-      setRestLeft((r) => {
-        if (r === null) return r;
-        if (r <= 1) {
-          if (tick.current) window.clearInterval(tick.current);
-          return 0;
-        }
-        return r - 1;
-      });
-    }, 1000);
+    stopTick();
+    total.current = restDefault;
+    endsAt.current = Date.now() + restDefault * 1000;
+    setRestLeft(restDefault);
+    tick.current = window.setInterval(sync, 250);
+  };
+
+  // Mid-rest adjustment: shifts what's left now, and becomes this exercise's
+  // remembered rest length from here on.
+  const adjustRest = (delta: number) => {
+    const left = Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000));
+    total.current = Math.max(15, total.current + delta);
+    onRestDefault(total.current);
+    const nextLeft = left + delta;
+    if (nextLeft <= 0) {
+      // Shortened past zero — rest is simply over, no alarm for a user action.
+      stopTick();
+      setRestLeft(null);
+      return;
+    }
+    endsAt.current = Date.now() + nextLeft * 1000;
+    setRestLeft(nextLeft);
   };
 
   const skipRest = () => {
-    if (tick.current) window.clearInterval(tick.current);
+    stopTick();
     setRestLeft(null);
   };
 
   const handleLog = () => {
     if (reps <= 0) return;
+    // Prime audio inside the tap so the tone may play when rest ends on its own.
+    primeRestAlert();
     onLog(weight, reps);
     startRest();
+  };
+
+  const done = restLeft === 0;
+  const adjustBox: React.CSSProperties = {
+    fontSize: 11,
+    letterSpacing: '0.04em',
+    padding: '4px 8px',
+    borderRadius: 8,
+    border: '1px solid var(--dark-line)',
+    color: 'var(--on-dark-faint)',
+    background: 'none',
   };
 
   return (
@@ -410,18 +470,32 @@ function RestAndLog({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 10,
             marginBottom: 14,
             padding: '11px 16px',
-            border: '1px solid var(--dark-line)',
+            border: `1px solid ${done ? 'var(--signal)' : 'var(--dark-line)'}`,
             borderRadius: 12,
+            background: done ? 'rgba(46,154,163,0.08)' : 'none',
           }}
         >
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.1em', color: restLeft === 0 ? 'var(--signal-mid)' : 'var(--on-dark-faint)' }}>
-            {restLeft === 0 ? 'REST · done' : `REST · ${clock(restLeft)}`}
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.1em', color: done ? 'var(--signal-mid)' : 'var(--on-dark-faint)' }}>
+            {done ? 'REST · done' : `REST · ${clock(restLeft)}`}
           </span>
-          <button className="mono" onClick={skipRest} style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--on-dark-fainter)', background: 'none' }}>
-            {restLeft === 0 ? 'CLEAR' : 'SKIP'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {!done && (
+              <>
+                <button className="mono" style={adjustBox} onClick={() => adjustRest(-15)} aria-label="Shorten rest by 15 seconds">
+                  −15
+                </button>
+                <button className="mono" style={adjustBox} onClick={() => adjustRest(15)} aria-label="Lengthen rest by 15 seconds">
+                  +15
+                </button>
+              </>
+            )}
+            <button className="mono" onClick={skipRest} style={{ fontSize: 11, letterSpacing: '0.1em', color: done ? 'var(--on-dark-faint)' : 'var(--on-dark-fainter)', background: 'none' }}>
+              {done ? 'CLEAR' : 'SKIP'}
+            </button>
+          </div>
         </div>
       )}
       <button

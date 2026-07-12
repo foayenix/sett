@@ -14,6 +14,9 @@ export interface Exercise {
   step: number;
   /** True once the user has renamed a seed or added their own. */
   isCustom: boolean;
+  /** Remembered rest length between sets of this exercise, in seconds.
+   *  Updated whenever the user adjusts the timer mid-rest. */
+  restSeconds?: number;
   archived?: boolean;
   createdAt: number;
 }
