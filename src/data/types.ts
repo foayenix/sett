@@ -4,6 +4,9 @@
 /** How an exercise carries load, so the Now surface knows what to show. */
 export type LoadType = 'barbell' | 'dumbbell' | 'bodyweight' | 'machine';
 
+/** An optional muscle-group tag, used only to narrow the Library's search. */
+export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -17,6 +20,9 @@ export interface Exercise {
   /** Remembered rest length between sets of this exercise, in seconds.
    *  Updated whenever the user adjusts the timer mid-rest. */
   restSeconds?: number;
+  /** Optional muscle-group tag. Seeds come pre-tagged; user exercises may
+   *  carry one or stay untagged. */
+  muscle?: MuscleGroup;
   archived?: boolean;
   createdAt: number;
 }
@@ -60,6 +66,16 @@ export interface Session {
   note?: string;
   /** True once the session is finished ("sealed"). */
   sealed: boolean;
+}
+
+/** One bodyweight reading — a date and a single number, nothing else. */
+export interface BodyweightEntry {
+  id: string;
+  /** ISO date (YYYY-MM-DD) the reading belongs to. */
+  date: string;
+  /** In kg — the app's one unit convention. */
+  weightKg: number;
+  loggedAt: number;
 }
 
 export interface Meta {

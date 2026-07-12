@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Exercise, LiftEntry, Meta, Session } from './types';
-import { seedExercises } from './seed';
+import type { BodyweightEntry, Exercise, LiftEntry, Meta, Session } from './types';
+import { seedExercises, seedMuscleById } from './seed';
 
 // Local-first: everything the record contains lives here in IndexedDB. No login,
 // no account, no backend calls for core data. The record survives reloads and is
@@ -16,6 +16,10 @@ interface SettDB extends DBSchema {
     value: Session;
     indexes: { 'by-date': string };
   };
+  bodyweight: {
+    key: string;
+    value: BodyweightEntry;
+  };
   meta: {
     key: string;
     value: Meta;
@@ -23,18 +27,23 @@ interface SettDB extends DBSchema {
 }
 
 const DB_NAME = 'sett';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<SettDB>> | null = null;
 
 function getDB(): Promise<IDBPDatabase<SettDB>> {
   if (!dbPromise) {
     dbPromise = openDB<SettDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        db.createObjectStore('exercises', { keyPath: 'id' });
-        const sessions = db.createObjectStore('sessions', { keyPath: 'id' });
-        sessions.createIndex('by-date', 'date');
-        db.createObjectStore('meta', { keyPath: 'key' });
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          db.createObjectStore('exercises', { keyPath: 'id' });
+          const sessions = db.createObjectStore('sessions', { keyPath: 'id' });
+          sessions.createIndex('by-date', 'date');
+          db.createObjectStore('meta', { keyPath: 'key' });
+        }
+        if (oldVersion < 2) {
+          db.createObjectStore('bodyweight', { keyPath: 'id' });
+        }
       },
     });
   }
@@ -67,6 +76,27 @@ export async function ensureSeeded(): Promise<void> {
   }
   await tx.done;
   await setMeta('seeded', true);
+}
+
+/**
+ * Back-fill muscle tags onto seed exercises created before tags existed.
+ * Renamed seeds (isCustom) are left alone — the user may have made them
+ * something else entirely; they can stay untagged.
+ */
+export async function ensureMuscleTags(): Promise<void> {
+  const tagged = await getMeta<boolean>('muscleTagged');
+  if (tagged) return;
+  const byId = seedMuscleById();
+  const db = await getDB();
+  const tx = db.transaction('exercises', 'readwrite');
+  for (const ex of await tx.store.getAll()) {
+    const muscle = byId.get(ex.id);
+    if (muscle && !ex.isCustom && !ex.muscle) {
+      await tx.store.put({ ...ex, muscle });
+    }
+  }
+  await tx.done;
+  await setMeta('muscleTagged', true);
 }
 
 // ---- exercises -------------------------------------------------------------
@@ -119,6 +149,25 @@ export async function lastEntryFor(exerciseId: string): Promise<LiftEntry | null
     if (match && match.sets.some((set) => set.reps > 0)) return match;
   }
   return null;
+}
+
+// ---- bodyweight -------------------------------------------------------------
+
+export async function allBodyweight(): Promise<BodyweightEntry[]> {
+  const db = await getDB();
+  const list = await db.getAll('bodyweight');
+  // Newest first, like the sessions strand.
+  return list.sort((a, b) => (a.date === b.date ? b.loggedAt - a.loggedAt : b.date.localeCompare(a.date)));
+}
+
+export async function putBodyweight(entry: BodyweightEntry): Promise<void> {
+  const db = await getDB();
+  await db.put('bodyweight', entry);
+}
+
+export async function deleteBodyweight(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('bodyweight', id);
 }
 
 // ---- wipe (settings / testing) --------------------------------------------

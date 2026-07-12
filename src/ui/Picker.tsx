@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
-import type { Exercise, LoadType } from '../data/types';
+import type { Exercise, LoadType, MuscleGroup } from '../data/types';
+import { MUSCLE_GROUPS } from '../data/seed';
 import { num, stampDate, topSet } from '../data/format';
 
 interface Props {
@@ -186,6 +187,7 @@ function NewExercise({
   const [name, setName] = useState(initialName);
   const [category, setCategory] = useState('');
   const [loadType, setLoadType] = useState<LoadType>('barbell');
+  const [muscle, setMuscle] = useState<MuscleGroup | undefined>(undefined);
 
   const ink = dark ? 'var(--on-dark-2)' : 'var(--ink)';
   const label = dark ? 'var(--on-dark-faint)' : 'var(--label)';
@@ -194,7 +196,7 @@ function NewExercise({
   const create = () => {
     if (!name.trim()) return;
     const step = LOAD_TYPES.find((l) => l.key === loadType)?.step ?? 2.5;
-    const ex = addExercise(name, category || 'Other', loadType, step);
+    const ex = addExercise(name, category || 'Other', loadType, step, muscle);
     onCreated(ex);
   };
 
@@ -244,6 +246,33 @@ function NewExercise({
               }}
             >
               {lt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ marginTop: 18 }}>
+        <div className="mono" style={{ fontSize: 10, letterSpacing: '0.16em', color: label }}>
+          MUSCLE GROUP · OPTIONAL
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {MUSCLE_GROUPS.map((m) => (
+            <button
+              key={m}
+              onClick={() => setMuscle((cur) => (cur === m ? undefined : m))}
+              className="mono"
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                fontSize: 10.5,
+                letterSpacing: '0.08em',
+                border: '1px solid',
+                borderColor: muscle === m ? 'var(--signal)' : line,
+                color: muscle === m ? (dark ? 'var(--on-dark)' : 'var(--ink)') : label,
+                background: muscle === m ? 'rgba(31,107,116,0.1)' : 'none',
+              }}
+            >
+              {m.toUpperCase()}
             </button>
           ))}
         </div>

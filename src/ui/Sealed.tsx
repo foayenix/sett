@@ -1,12 +1,22 @@
+import { useState } from 'react';
+import { useStore } from '../state/store';
 import type { Session } from '../data/types';
 import { grouped, sessionMinutes, sessionSetCount, sessionVolume, stampDate } from '../data/format';
 
 // A calm close, not a celebration. States what was recorded, plainly.
+// One optional line of context for the future self can be left here too.
 export function Sealed({ session, onDone }: { session: Session; onDone: () => void }) {
+  const { updateSessionNote } = useStore();
+  const [note, setNote] = useState(session.note ?? '');
+
   const volume = sessionVolume(session);
   const sets = sessionSetCount(session);
   const minutes = sessionMinutes(session);
   const isStampOnly = session.lifts.length === 0;
+
+  const saveNote = () => {
+    if ((session.note ?? '') !== note.trim()) updateSessionNote(session.id, note);
+  };
 
   return (
     <div
@@ -29,11 +39,34 @@ export function Sealed({ session, onDone }: { session: Session; onDone: () => vo
           : `kg moved · ${sets} ${sets === 1 ? 'set' : 'sets'} · ${minutes} min`}
       </div>
 
+      <input
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={saveNote}
+        placeholder="A note for later — optional"
+        aria-label="Session note"
+        style={{
+          marginTop: 30,
+          width: '100%',
+          maxWidth: 300,
+          fontFamily: 'var(--serif)',
+          fontStyle: 'italic',
+          fontSize: 15,
+          textAlign: 'center',
+          color: 'var(--on-dark-2)',
+          borderBottom: '1px solid var(--dark-border)',
+          paddingBottom: 8,
+        }}
+      />
+
       <button
         className="mono"
-        onClick={onDone}
+        onClick={() => {
+          saveNote();
+          onDone();
+        }}
         style={{
-          marginTop: 34,
+          marginTop: 30,
           padding: '14px 26px',
           border: '1px solid var(--dark-border)',
           borderRadius: 13,

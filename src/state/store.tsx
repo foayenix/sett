@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Exercise, LiftEntry, Session, SetRecord, StampEntry } from '../data/types';
+import type { BodyweightEntry, Exercise, LiftEntry, MuscleGroup, Session, SetRecord, StampEntry } from '../data/types';
 import * as db from '../data/db';
 import { computePRs, type PRInfo } from '../data/derive';
 import { deriveFocus, todayISO } from '../data/format';
@@ -19,6 +19,7 @@ interface StoreValue {
   ready: boolean;
   exercises: Exercise[];
   sessions: Session[]; // sealed record, newest first
+  bodyweight: BodyweightEntry[]; // its own quiet strand, newest first
   active: Session | null; // the live session, if one is running
   prs: PRInfo;
 
@@ -34,8 +35,12 @@ interface StoreValue {
   sealSession: () => Session | null;
   discardSession: () => void;
 
+  // the record, after the fact
+  updateSessionNote: (sessionId: string, note: string) => void;
+  logBodyweight: (date: string, weightKg: number) => void;
+
   // exercises
-  addExercise: (name: string, category: string, loadType: Exercise['loadType'], step: number) => Exercise;
+  addExercise: (name: string, category: string, loadType: Exercise['loadType'], step: number, muscle?: MuscleGroup) => Exercise;
   updateExercise: (id: string, patch: Partial<Exercise>) => void;
   /** Remember a rest length for an exercise — not a user edit, so it never
    *  flips the exercise to custom. */
@@ -55,6 +60,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [bodyweight, setBodyweight] = useState<BodyweightEntry[]>([]);
   const [active, setActive] = useState<Session | null>(null);
 
   // Keep a ref of the live session so persistence effects always see the latest.
@@ -66,14 +72,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       await db.ensureSeeded();
-      const [ex, ss, draft] = await Promise.all([
+      await db.ensureMuscleTags();
+      const [ex, ss, bw, draft] = await Promise.all([
         db.allExercises(),
         db.sealedSessions(),
+        db.allBodyweight(),
         db.getMeta<Session>('activeDraft'),
       ]);
       if (cancelled) return;
       setExercises(ex);
       setSessions(ss);
+      setBodyweight(bw);
       if (draft && !draft.sealed) setActive(draft);
       setReady(true);
     })();
@@ -234,16 +243,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const discardSession = useCallback(() => setActive(null), []);
 
+  // ---- the record, after the fact ------------------------------------------
+
+  // A note is pure context for the user's future self — settable at seal time
+  // or edited later from the session's page. Never analyzed.
+  const updateSessionNote = useCallback((sessionId: string, note: string) => {
+    (async () => {
+      const all = await db.allSessions();
+      const cur = all.find((s) => s.id === sessionId);
+      if (!cur) return;
+      await db.putSession({ ...cur, note: note.trim() || undefined });
+      setSessions(await db.sealedSessions());
+    })();
+  }, []);
+
+  const logBodyweight = useCallback((date: string, weightKg: number) => {
+    if (!(weightKg > 0)) return;
+    const entry: BodyweightEntry = {
+      id: uid(),
+      date,
+      weightKg: Math.round(weightKg * 10) / 10,
+      loggedAt: Date.now(),
+    };
+    (async () => {
+      await db.putBodyweight(entry);
+      setBodyweight(await db.allBodyweight());
+    })();
+  }, []);
+
   // ---- exercises ----------------------------------------------------------
 
   const addExercise = useCallback(
-    (name: string, category: string, loadType: Exercise['loadType'], step: number): Exercise => {
+    (name: string, category: string, loadType: Exercise['loadType'], step: number, muscle?: MuscleGroup): Exercise => {
       const ex: Exercise = {
         id: uid(),
         name: name.trim(),
         category: category.trim() || 'Other',
         loadType,
         step,
+        muscle,
         isCustom: true,
         createdAt: Date.now(),
       };
@@ -315,6 +353,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ready,
     exercises,
     sessions,
+    bodyweight,
     active,
     prs,
     startSession,
@@ -327,6 +366,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setNote,
     sealSession,
     discardSession,
+    updateSessionNote,
+    logBodyweight,
     addExercise,
     updateExercise,
     setRestSeconds,

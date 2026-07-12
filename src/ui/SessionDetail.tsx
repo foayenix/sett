@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { Session } from '../data/types';
 import {
@@ -130,25 +131,78 @@ export function SessionDetail({ session, onClose }: Props) {
           </div>
         ))}
 
-        {session.note && (
-          <div
-            className="serif"
-            style={{
-              marginTop: 18,
-              padding: '13px 15px',
-              borderLeft: '2px solid var(--signal)',
-              background: 'rgba(31,107,116,0.06)',
-              fontStyle: 'italic',
-              fontSize: 14.5,
-              lineHeight: 1.45,
-              color: 'var(--ink-soft)',
-            }}
-          >
-            {session.note}
-          </div>
-        )}
+        <SessionNote session={session} />
       </div>
     </div>
+  );
+}
+
+// The session's note — one line of context for the future self. Editable
+// after the fact; styled exactly like the rest of the entry.
+function SessionNote({ session }: { session: Session }) {
+  const { updateSessionNote } = useStore();
+  const [note, setNote] = useState(session.note ?? '');
+  const [editing, setEditing] = useState(false);
+
+  const save = () => {
+    setEditing(false);
+    setNote(note.trim());
+    updateSessionNote(session.id, note);
+  };
+
+  const noteBlock: React.CSSProperties = {
+    marginTop: 18,
+    padding: '13px 15px',
+    borderLeft: '2px solid var(--signal)',
+    background: 'rgba(31,107,116,0.06)',
+    fontStyle: 'italic',
+    fontSize: 14.5,
+    lineHeight: 1.45,
+    color: 'var(--ink-soft)',
+  };
+
+  if (editing) {
+    return (
+      <textarea
+        autoFocus
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={save}
+        aria-label="Session note"
+        placeholder="A note for later…"
+        rows={2}
+        className="serif"
+        style={{
+          ...noteBlock,
+          display: 'block',
+          width: '100%',
+          border: 'none',
+          borderLeft: '2px solid var(--signal)',
+          outline: 'none',
+          resize: 'none',
+          fontFamily: 'var(--serif)',
+        }}
+      />
+    );
+  }
+
+  if (note) {
+    return (
+      <button
+        className="serif"
+        onClick={() => setEditing(true)}
+        aria-label="Edit session note"
+        style={{ ...noteBlock, display: 'block', width: '100%', textAlign: 'left' }}
+      >
+        {note}
+      </button>
+    );
+  }
+
+  return (
+    <button className="link-quiet" style={{ marginTop: 18, alignSelf: 'flex-start' }} onClick={() => setEditing(true)}>
+      add a note
+    </button>
   );
 }
 
